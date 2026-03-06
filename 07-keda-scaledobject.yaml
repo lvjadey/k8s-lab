@@ -1,0 +1,20 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: sd-infer-scaledobject
+  namespace: ai-lab
+spec:
+  scaleTargetRef:
+    name: sd-infer
+  pollingInterval: 15
+  cooldownPeriod: 60
+  minReplicaCount: 1
+  maxReplicaCount: 8
+  triggers:
+  - type: prometheus
+    metadata:
+      serverAddress: http://monitoring-kube-prometheus-prometheus.monitoring:9090
+      metricName: sd_queue_depth
+      threshold: "3"
+      activationThreshold: "1"
+      query: max(sd_queue_depth{namespace="ai-lab"})

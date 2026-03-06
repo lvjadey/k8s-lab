@@ -1,0 +1,43 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: sd-loadgen
+  namespace: ai-lab
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: loadgen
+        image: python:3.11-slim
+        command: ["/bin/sh", "-c"]
+        args:
+        - |
+          pip install requests >/tmp/pip.log 2>&1
+          python - <<'PY'
+          import json, random, time, requests
+
+          URL = "http://sd-infer.ai-lab.svc.cluster.local:8000/sdapi/v1/txt2img"
+          prompts = [
+              "a cyberpunk city",
+              "an anime girl portrait",
+              "a dragon flying over mountains",
+              "a futuristic gpu datacenter",
+              "a cute corgi astronaut"
+          ]
+
+          while True:
+              payload = {
+                  "prompt": random.choice(prompts),
+                  "steps": random.choice([10, 20, 30, 40]),
+                  "width": 512,
+                  "height": 512
+              }
+              try:
+                  r = requests.post(URL, json=payload, timeout=60)
+                  print(r.status_code, r.text[:120])
+              except Exception as e:
+                  print("ERR", e)
+              time.sleep(random.choice([0.2, 0.5, 0.8]))
+          PY

@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sd-infer
+  namespace: ai-lab
+  labels:
+    app: sd-infer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sd-infer
+  template:
+    metadata:
+      labels:
+        app: sd-infer
+    spec:
+      nodeSelector:
+        accelerator: fake-gpu
+      tolerations:
+      - key: "gpu"
+        operator: "Equal"
+        value: "simulated"
+        effect: "NoSchedule"
+      containers:
+      - name: sd-infer
+        image: YOUR_IMAGE_HERE
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8000
+        resources:
+          requests:
+            cpu: "300m"
+            memory: "512Mi"
+          limits:
+            cpu: "1000m"
+            memory: "1Gi"
+        env:
+        - name: WORKER_CLASS
+          value: "sd-mock"
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 8000
+          initialDelaySeconds: 10
+          periodSeconds: 10
