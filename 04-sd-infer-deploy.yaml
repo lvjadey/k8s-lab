@@ -49,4 +49,4 @@ spec:
             path: /healthz
             port: 8000
           initialDelaySeconds: 10
-          periodSeconds: 10
+          periodSeconds: 11

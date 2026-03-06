@@ -1,0 +1,60 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: sd-loadgen
+  namespace: ai-lab
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: loadgen
+        image: python:3.11-slim
+        command: ["/bin/sh", "-c"]
+        args:
+        - |
+          set -e
+          pip install --no-cache-dir requests
+          python - <<'PY'
+          import json
+          import random
+          import threading
+          import time
+          import requests
+
+          URL = "http://sd-infer.ai-lab.svc.cluster.local:8000/sdapi/v1/txt2img"
+          PROMPTS = [
+              "a cyberpunk city at night",
+              "a cute corgi astronaut on the moon",
+              "a dragon flying over snowy mountains",
+              "a futuristic GPU datacenter",
+              "an anime portrait, high detail",
+              "a photorealistic racing car"
+          ]
+
+          def worker(idx):
+              while True:
+                  payload = {
+                      "prompt": random.choice(PROMPTS),
+                      "steps": random.choice([10, 20, 30, 40, 50]),
+                      "width": random.choice([512, 640, 768]),
+                      "height": random.choice([512, 640, 768]),
+                      "batch_size": random.choice([1, 1, 1, 2])
+                  }
+                  try:
+                      r = requests.post(URL, json=payload, timeout=120)
+                      print(f"[{idx}] status={r.status_code} len={len(r.text)}")
+                  except Exception as e:
+                      print(f"[{idx}] error={e}")
+                  time.sleep(random.choice([0.05, 0.1, 0.2]))
+
+          threads = []
+          for i in range(8):
+              t = threading.Thread(target=worker, args=(i,), daemon=True)
+              t.start()
+              threads.append(t)
+
+          while True:
+              time.sleep(3600)
+          PY

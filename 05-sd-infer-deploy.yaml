@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sd-infer
+  namespace: ai-lab
+  labels:
+    app: sd-infer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sd-infer
+  template:
+    metadata:
+      labels:
+        app: sd-infer
+    spec:
+      nodeSelector:
+        accelerator: fake-gpu
+      tolerations:
+      - key: "gpu"
+        operator: "Equal"
+        value: "simulated"
+        effect: "NoSchedule"
+      containers:
+      - name: sd-infer
+        image: python:3.11-slim
+        imagePullPolicy: IfNotPresent
+        command: ["/bin/sh", "-c"]
+        args:
+        - |
+          set -e
+          mkdir -p /work
+          cp /config/app.py /work/app.py
+          cp /config/requirements.txt /work/requirements.txt
+          pip install --no-cache-dir -r /work/requirements.txt
+          cd /work
+          uvicorn app:app --host 0.0.0.0 --port 8000
+        ports:
+        - name: http
+          containerPort: 8000
+        resources:
+          requests:
+            cpu: "300m"
+            memory: "512Mi"
+          limits:
+            cpu: "1000m"
+            memory: "1Gi"
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          initialDelaySeconds: 15
+          periodSeconds: 10
+        volumeMounts:
+        - name: app-code
+          mountPath: /config
+          readOnly: true
+      volumes:
+      - name: app-code
+        configMap:
+          name: sd-app-code
